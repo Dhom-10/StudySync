@@ -24,6 +24,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // next-themes sets the `dark` class before React hydrates, so the server markup can't match it.
     <html lang="en" suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
+        {process.env.NEXT_PUBLIC_DEMO === "1" && (
+          <div className="bg-foreground px-4 py-2 text-center text-xs text-background">
+            Live demo with sample lectures. Log in with any email. Recording and AI summaries run on your own computer
+            in the full app.
+          </div>
+        )}
         <Providers>{children}</Providers>
       </body>
     </html>
