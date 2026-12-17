@@ -2,7 +2,72 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lessonsApi } from "@/lib/api";
-import type { Lesson } from "@/lib/types";
+import type { Lesson, LessonSummary } from "@/lib/types";
+
+export function useResumeLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: lessonsApi.resume,
+    onSuccess: (_data, id) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["lessons", id] }),
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+      ]),
+  });
+}
+
+export function useUpdateLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; subjectId?: number | null; title?: string }) =>
+      lessonsApi.update(v.id, { subjectId: v.subjectId, title: v.title }),
+    onSuccess: (_data, v) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["lessons", v.id] }),
+        queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+      ]),
+  });
+}
+
+export function useUpdateSummary() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; summary: LessonSummary }) => lessonsApi.updateSummary(v.id, v.summary),
+    onSuccess: (lesson, v) => {
+      queryClient.setQueryData(["lessons", v.id], lesson);
+      // the sidebar's "Upcoming" list reads due dates straight out of the session list
+      return queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    },
+  });
+}
+
+export function useUploadLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: lessonsApi.upload,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIST_KEY }),
+  });
+}
+
+/**
+ * The newest notes written per session. A save that finishes after a newer one was sent (a debounced save still in
+ * flight when the panel closes and flushes) must not put its older text back into the cache.
+ */
+export const latestNotes = new Map<number, string>();
+
+export function useSaveNotes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; notes: string }) => {
+      latestNotes.set(v.id, v.notes);
+      return lessonsApi.saveNotes(v.id, v.notes);
+    },
+    onSuccess: (_d, v) => {
+      if (latestNotes.get(v.id) !== v.notes) return;
+      queryClient.setQueryData<Lesson>(["lessons", v.id], (old) => (old ? { ...old, notes: v.notes, notesFormat: "markdown" } : old));
+    },
+  });
+}
 
 export function useCreateLesson() {
   const queryClient = useQueryClient();
